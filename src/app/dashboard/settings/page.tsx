@@ -29,7 +29,7 @@ export default async function SettingsPage() {
     ...(organisation && organisation.role === "admin"
       ? [
           { href: "/dashboard/team", label: "Team", hint: "Invite admins and drivers to your fleet." },
-          { href: "/dashboard/reporting", label: "Reporting", hint: "Monthly summary of tickets and outcomes." },
+          { href: "/dashboard/reporting", label: "Fleet dashboard", hint: "Every vehicle and notice that needs attention, plus the monthly summary." },
           { href: "/dashboard/billing", label: "Billing", hint: "Manage your fleet subscription." },
         ]
       : []),

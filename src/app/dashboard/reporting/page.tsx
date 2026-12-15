@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { ensureAccountProvisioned } from "@/lib/account";
+import { DeadlineChip } from "@/components/ui/DeadlineChip";
 
-export const metadata = { title: "Reporting — Planal" };
+export const metadata = { title: "Fleet dashboard — Planal" };
 
 // Part 2.3: "Fleet reporting: monthly summary (tickets caught, value
 // managed, deadlines hit, discount value saved)". Never built before this
@@ -32,6 +34,47 @@ type CaseForReport = {
   status: string;
 };
 
+// A competitor's fleet page (ByeFine, 2026-12) frames this as "shows every
+// vehicle and every notice, with its deadline and where it stands, and
+// flags anything that needs you" — the one thing the stat tiles above
+// never did: an actionable worklist, not just an aggregate. "Needs
+// action" here means anything not yet settled (paid/closed/transferred),
+// surfaced soonest-deadline-first, with the two states that always need a
+// human decision (needs_review, evidence_requested) pinned to the top
+// regardless of deadline.
+type NeedsActionCase = {
+  id: string;
+  reference_number: string | null;
+  issuer_name: string | null;
+  final_deadline: string | null;
+  status: string;
+  route: string | null;
+  matched_hire_id: string | null;
+  vehicles: { vrm: string; assigned_driver_user_id: string | null } | null;
+};
+
+type MemberRow = { user_id: string; users: { email: string; full_name: string | null } | null };
+
+const ROUTE_LABEL: Record<string, string> = {
+  appeal: "Appeal",
+  transfer_liability: "Transfer liability",
+  needs_review: "Needs review",
+  pay: "Pay",
+};
+
+const ROUTE_STYLE: Record<string, string> = {
+  appeal: "bg-white/5 text-zinc-300",
+  transfer_liability: "bg-emerald-500/10 text-emerald-300",
+  needs_review: "bg-amber-500/10 text-amber-300",
+  pay: "bg-white/5 text-zinc-300",
+};
+
+function priorityRank(c: NeedsActionCase): number {
+  if (c.route === "needs_review") return 0;
+  if (c.status === "evidence_requested") return 1;
+  return 2;
+}
+
 export default async function ReportingPage() {
   const supabase = await getSupabaseServerClient();
   const {
@@ -47,13 +90,42 @@ export default async function ReportingPage() {
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   const monthLabel = monthStart.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
-  // RLS (can_view_vehicle) already scopes this to the org's own cases —
-  // no explicit organisation filter needed, same pattern the cases
-  // dashboard page already uses.
-  const { data: cases } = await supabase
-    .from("cases")
-    .select("amount_full, amount_discounted, created_at, final_deadline, paid_at, discount_deadline, status")
-    .returns<CaseForReport[]>();
+  // RLS (can_view_vehicle) already scopes both queries to the org's own
+  // cases — no explicit organisation filter needed, same pattern the
+  // cases dashboard page already uses.
+  const [{ data: cases }, { data: needsActionCases }, { data: memberRows }] = await Promise.all([
+    supabase
+      .from("cases")
+      .select("amount_full, amount_discounted, created_at, final_deadline, paid_at, discount_deadline, status")
+      .returns<CaseForReport[]>(),
+    supabase
+      .from("cases")
+      .select(
+        "id, reference_number, issuer_name, final_deadline, status, route, matched_hire_id, vehicles(vrm, assigned_driver_user_id)"
+      )
+      .order("final_deadline", { ascending: true, nullsFirst: false })
+      .returns<NeedsActionCase[]>(),
+    supabase
+      .from("memberships")
+      .select("user_id, users(email, full_name)")
+      .eq("organisation_id", organisation.id)
+      .returns<MemberRow[]>(),
+  ]);
+
+  const hireIds = Array.from(
+    new Set((needsActionCases ?? []).map((c) => c.matched_hire_id).filter((id): id is string => Boolean(id)))
+  );
+  const { data: hireRows } = hireIds.length
+    ? await supabase.from("hire_records").select("id, hirer_name").in("id", hireIds)
+    : { data: [] as { id: string; hirer_name: string }[] };
+  const hirerNameById = new Map((hireRows ?? []).map((h) => [h.id, h.hirer_name]));
+  const driverLabelById = new Map(
+    (memberRows ?? []).map((m) => [m.user_id, m.users?.full_name ?? m.users?.email ?? m.user_id])
+  );
+
+  const sortedNeedsAction = [...(needsActionCases ?? [])]
+    .filter((c) => !["paid", "closed", "transferred"].includes(c.status))
+    .sort((a, b) => priorityRank(a) - priorityRank(b));
 
   const inMonth = (iso: string | null) => {
     if (!iso) return false;
@@ -91,9 +163,9 @@ export default async function ReportingPage() {
 
   return (
     <main className="min-h-full bg-zinc-950 px-6 py-16 text-white">
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto max-w-4xl">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Reporting</h1>
+          <h1 className="text-2xl font-semibold">Fleet dashboard</h1>
           <a
             href="/dashboard"
             className="rounded text-sm text-zinc-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
@@ -117,6 +189,76 @@ export default async function ReportingPage() {
           were resolved (paid, appealed, or closed) rather than left open past it. &quot;Discount
           value saved&quot; only counts cases actually paid on or before their discount deadline.
         </p>
+
+        <div className="mt-12">
+          <h2 className="text-lg font-semibold">Needs action</h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            Every vehicle and notice that isn&apos;t settled yet, with hire matches needing a
+            decision and evidence requests shown first.
+          </p>
+
+          {sortedNeedsAction.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-zinc-500">
+              Nothing needs your attention right now.
+            </p>
+          ) : (
+            <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-white/10 text-zinc-400">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Vehicle</th>
+                    <th className="px-4 py-3 font-medium">Notice</th>
+                    <th className="px-4 py-3 font-medium">Driver</th>
+                    <th className="px-4 py-3 font-medium">Route</th>
+                    <th className="px-4 py-3 font-medium">Deadline</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedNeedsAction.map((c) => (
+                    <tr key={c.id} className="border-b border-white/5 last:border-0 hover:bg-white/5">
+                      <td className="px-4 py-3">
+                        <Link href={`/dashboard/cases/${c.id}`} className="font-medium hover:underline">
+                          {c.vehicles?.vrm ?? "—"}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-zinc-300">
+                        {c.issuer_name ?? "Reading the ticket…"}
+                        {c.reference_number ? ` · ${c.reference_number}` : ""}
+                        {c.route === "transfer_liability" && c.matched_hire_id && (
+                          <span className="block text-xs text-zinc-500">
+                            Hirer: {hirerNameById.get(c.matched_hire_id) ?? "—"}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-300">
+                        {c.vehicles?.assigned_driver_user_id
+                          ? (driverLabelById.get(c.vehicles.assigned_driver_user_id) ?? "—")
+                          : "Unassigned"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {c.route && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ROUTE_STYLE[c.route] ?? "bg-white/5 text-zinc-300"}`}
+                          >
+                            {ROUTE_LABEL[c.route] ?? c.route}
+                          </span>
+                        )}
+                        {c.status === "evidence_requested" && (
+                          <span className="ml-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-300">
+                            Evidence requested
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <DeadlineChip deadline={c.final_deadline} settled={false} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );
