@@ -82,6 +82,7 @@ export default async function CaseDetailPage({
     { data: openEvidenceRequest },
     { data: matchedHireRecord },
     { data: needsReviewCandidates },
+    { data: individualBillingAccount },
   ] = await Promise.all([
       supabase
         .from("evidence")
@@ -163,7 +164,18 @@ export default async function CaseDetailPage({
             .lte("start_at", caseRow.event_datetime)
             .gte("end_at", caseRow.event_datetime)
         : Promise.resolve({ data: null }),
+      // Unlimited-plan subscribers (2026-12) skip the per-case card gate
+      // entirely — see sendAppealAction's own version of this check.
+      organisation
+        ? Promise.resolve({ data: null })
+        : supabase
+            .from("billing_accounts")
+            .select("subscription_status")
+            .eq("owner_user_id", user.id)
+            .maybeSingle(),
     ]);
+
+  const hasIndividualSubscription = individualBillingAccount?.subscription_status === "active";
 
   const gmailDraftAvailable = Boolean(
     gmailConnection?.scopes?.includes("https://www.googleapis.com/auth/gmail.compose")
@@ -315,7 +327,7 @@ export default async function CaseDetailPage({
                     caseRow.issuer_type,
                     matchedIssuer?.tribunal_name
                   )}
-                  requiresPayment={!organisation}
+                  requiresPayment={!organisation && !hasIndividualSubscription}
                   isPaid={Boolean(paidCharge)}
                   priceLabel={priceLabel}
                   gmailDraftAvailable={gmailDraftAvailable}

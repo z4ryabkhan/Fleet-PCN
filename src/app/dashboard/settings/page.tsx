@@ -26,6 +26,9 @@ export default async function SettingsPage() {
   const links = [
     { href: "/dashboard/vehicles", label: "Vehicles", hint: organisation ? "Verify your fleet and add vehicles." : "Add a vehicle and verify ownership." },
     { href: "/dashboard/email", label: "Connected email", hint: "Send appeals from your own Gmail or Outlook." },
+    ...(!organisation
+      ? [{ href: "/dashboard/billing", label: "Billing", hint: "Pay per case, or subscribe for unlimited appeals." }]
+      : []),
     ...(organisation && organisation.role === "admin"
       ? [
           { href: "/dashboard/team", label: "Team", hint: "Invite admins and drivers to your fleet." },
