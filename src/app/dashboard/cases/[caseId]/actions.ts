@@ -1116,7 +1116,10 @@ export async function setOutcomeAction(
   const outcome = String(formData.get("outcome") || "");
   if (!["won", "lost"].includes(outcome)) return { error: "Invalid outcome." };
 
-  const { error } = await supabase.from("appeals").update({ outcome }).eq("case_id", caseId);
+  const { error } = await supabase
+    .from("appeals")
+    .update({ outcome, outcome_set_at: new Date().toISOString() })
+    .eq("case_id", caseId);
   if (error) return { error: "Could not save the outcome." };
 
   await supabase.from("cases").update({ status: "closed" }).eq("id", caseId);
