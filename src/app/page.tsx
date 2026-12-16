@@ -1,6 +1,6 @@
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { CameraIcon, DocumentCheckIcon, SendIcon } from "@/components/ui/icons";
-import { getIndividualCasePriceLabel } from "@/lib/billing";
+import { getIndividualCasePriceLabel, getIndividualSubscriptionPriceLabels } from "@/lib/billing";
 
 const STEPS = [
   {
@@ -22,6 +22,7 @@ const STEPS = [
 
 export default async function Home() {
   const priceLabel = await getIndividualCasePriceLabel();
+  const subscriptionPriceLabels = await getIndividualSubscriptionPriceLabels();
 
   return (
     <div className="min-h-full bg-planal-bg text-planal-ink">
@@ -119,11 +120,20 @@ export default async function Home() {
             <p className="mt-3 font-[family-name:var(--font-display)] text-2xl font-bold">
               Free<span className="text-base font-normal text-planal-ink-muted"> to check</span>
             </p>
-            <p className="mt-1 text-sm text-planal-ink-muted">pay only when you send an appeal</p>
+            <p className="mt-1 text-sm text-planal-ink-muted">no win, no fee</p>
             <ul className="mt-4 space-y-2 text-sm text-planal-ink">
               <li>Free photo capture, chances check, and drafted appeal</li>
-              <li>{priceLabel ?? "A small fee"} per case, charged only when you send it</li>
-              <li>You always review and confirm before anything is submitted</li>
+              <li>
+                Save a card to send &mdash; {priceLabel ?? "the fee"} is only taken if your appeal
+                wins, nothing if it&apos;s rejected
+              </li>
+              <li>You always review and confirm before anything is sent</li>
+              {subscriptionPriceLabels.base && (
+                <li>
+                  Or subscribe from {subscriptionPriceLabels.base}/month for unlimited appeals on
+                  your first car, under fair use
+                </li>
+              )}
             </ul>
           </div>
         </div>
