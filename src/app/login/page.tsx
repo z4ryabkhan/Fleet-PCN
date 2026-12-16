@@ -1,6 +1,10 @@
 import { LoginForm } from "@/components/auth/LoginForm";
 
-export const metadata = { title: "Log in — Planal" };
+export const metadata = {
+  title: "Log in — Planal",
+  robots: { index: false },
+  alternates: { canonical: "/login" },
+};
 
 export default async function LoginPage({
   searchParams,

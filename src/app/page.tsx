@@ -1,6 +1,12 @@
+import Link from "next/link";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { CameraIcon, DocumentCheckIcon, SendIcon } from "@/components/ui/icons";
 import { getIndividualCasePriceLabel, getIndividualSubscriptionPriceLabels } from "@/lib/billing";
+import { SiteFooter } from "@/components/marketing/SiteFooter";
+
+export const metadata = {
+  alternates: { canonical: "/" },
+};
 
 const STEPS = [
   {
@@ -32,6 +38,12 @@ export default async function Home() {
             Planal
           </span>
           <div className="flex items-center gap-4">
+            <Link
+              href="/guides"
+              className="hidden min-h-11 items-center text-sm font-medium text-planal-ink-muted hover:text-planal-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand focus-visible:ring-offset-1 sm:flex"
+            >
+              Guides
+            </Link>
             <a
               href="/track"
               className="hidden min-h-11 items-center text-sm font-medium text-planal-ink-muted hover:text-planal-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand focus-visible:ring-offset-1 sm:flex"
@@ -160,22 +172,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-planal-border">
-        <div className="mx-auto max-w-5xl px-6 py-8 text-center text-sm text-planal-ink-muted">
-          <p>
-            Planal never submits an appeal on your behalf without your explicit confirmation, and
-            never claims to find a ticket you haven&apos;t already been notified about.
-          </p>
-          <p className="mt-2 space-x-4">
-            <a href="/privacy" className="underline hover:text-planal-ink">
-              Privacy policy
-            </a>
-            <a href="/terms" className="underline hover:text-planal-ink">
-              Terms of Service
-            </a>
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import { SignUpForm } from "@/components/auth/SignUpForm";
 
-export const metadata = { title: "Create account — Planal" };
+export const metadata = {
+  title: "Create account — Planal",
+  description: "Create a free Planal account to save your case, track your deadline, and get your drafted appeal.",
+  alternates: { canonical: "/signup" },
+};
 
 export default async function SignUpPage({
   searchParams,
