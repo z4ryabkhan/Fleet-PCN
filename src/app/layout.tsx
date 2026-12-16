@@ -19,10 +19,45 @@ const instrumentSans = Instrument_Sans({
   weight: ["400", "500", "600"],
 });
 
+const SITE_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:3000";
+
+const SITE_DESCRIPTION =
+  "Planal watches for parking and traffic penalty notices the moment they land, tracks deadlines, and helps you draft appeals — with you always in control before anything is submitted.";
+
 export const metadata: Metadata = {
-  title: "Planal — Catch every PCN before the deadline",
-  description:
-    "Planal watches for parking and traffic penalty notices the moment they land, tracks deadlines, and helps you draft appeals — with you always in control before anything is submitted.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Planal — Catch every PCN before the deadline",
+    template: "%s",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: "Planal",
+  openGraph: {
+    siteName: "Planal",
+    type: "website",
+    locale: "en_GB",
+    title: "Planal — Catch every PCN before the deadline",
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary",
+    title: "Planal — Catch every PCN before the deadline",
+    description: SITE_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
+
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Planal",
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -31,7 +66,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${fraunces.variable} ${instrumentSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-planal-bg text-planal-ink">{children}</body>
+      <body className="min-h-full flex flex-col bg-planal-bg text-planal-ink">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

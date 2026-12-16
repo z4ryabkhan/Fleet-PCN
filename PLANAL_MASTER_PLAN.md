@@ -102,8 +102,33 @@ This gate exists because PCN data is inherently a location-and-time trail tied t
 - No auto-submission of appeals into any third-party portal without an explicit human confirmation click per submission.
 - No postal mail scanning/redirect service (needs a mailroom/logistics partner — a business decision, not a v1 engineering task).
 - No native iOS/Android app in v1 — ship a responsive, installable web app (PWA) first.
-- No consumer subscription tier.
+- ~~No consumer subscription tier~~ — superseded 2026-12: an individual unlimited-appeals
+  subscription was built as an alternative to no-win-no-fee, modelled on a validated
+  competitor's published pricing, reusing the existing generic `billing_accounts` table and
+  Stripe webhook with zero schema changes. No-win-no-fee stays the default.
 - No claim, anywhere in the product or marketing copy, that Planal can find a ticket the user hasn't received any correspondence about yet.
+
+### 2.6.1 Deliberately deferred (reviewed 2026-12) — not forgotten, not silently dropped
+
+These were considered during the December 2026 build pass and deliberately not built, each for
+a specific reason — not because they were missed:
+
+- **Social login (Google/Apple sign-in).** Blocked on a manual step outside any coding session:
+  registering OAuth apps in the Google Cloud Console and Apple Developer portal, and adding the
+  resulting client IDs/secrets as Vercel env vars. Email/password sign-in covers every account
+  today; revisit once Zaryab has registered the OAuth apps.
+- **Multi-branch/depot fleet hierarchy.** Would mean restructuring the vehicles/organisations
+  data model to support a branch layer above individual vehicles — a real schema change, not a
+  UI addition. No current fleet customer has asked for this. Revisit if and when one does,
+  rather than building ahead of actual demand.
+- **Public API / MCP developer platform.** A separate product bet (its own auth model, rate
+  limiting, versioning, and documentation investment) aimed at a different kind of customer
+  (developers integrating Planal into their own tools), not a missing piece of the current
+  product. Worth a deliberate go/no-go decision later, not an assumed next step.
+- **Native iOS/Android app.** Unchanged from the original non-goal above — the installable PWA
+  is the plan.
+- **Postal mail scanning/redirect.** Unchanged from the original non-goal above — needs a
+  mailroom/logistics partner, which is a business decision, not an engineering task.
 
 ---
 
