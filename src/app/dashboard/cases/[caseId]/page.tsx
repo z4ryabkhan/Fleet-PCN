@@ -52,7 +52,7 @@ export default async function CaseDetailPage({
   const { data: caseRow } = await supabase
     .from("cases")
     .select(
-      "id, vehicle_id, issuer_type, issuer_name, reference_number, contravention_code, contravention_description, location_text, event_datetime, notice_date, amount_full, amount_discounted, discount_deadline, final_deadline, status, paid_at, created_at, details_confirmed_at, user_stated_reason, route, matched_hire_id, vehicles(vrm)"
+      "id, vehicle_id, issuer_type, issuer_name, reference_number, contravention_code, contravention_description, location_text, event_datetime, notice_date, amount_full, amount_discounted, discount_deadline, final_deadline, status, paid_at, created_at, details_confirmed_at, user_stated_reason, route, matched_hire_id, public_reference, vehicles(vrm)"
     )
     .eq("id", caseId)
     .single();
@@ -197,6 +197,13 @@ export default async function CaseDetailPage({
             &larr; Cases
           </Link>
         </div>
+
+        {caseRow.public_reference && (
+          <p className="mt-1 text-sm text-planal-ink-muted">
+            Case reference <span className="font-medium text-planal-ink">{caseRow.public_reference}</span> — use
+            this to track the case without signing in.
+          </p>
+        )}
 
         <p className="mt-4 text-[15px] text-planal-ink">
           {formatCaseSummary({
