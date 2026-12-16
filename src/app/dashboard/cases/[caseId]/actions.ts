@@ -19,6 +19,7 @@ import {
   addFleetPerCaseCharge,
   chargeCaseOnWin,
   waiveCaseCharge,
+  hasActiveIndividualSubscription,
 } from "@/lib/billing";
 import { PRICE_INDIVIDUAL_PER_CASE, getStripeClient } from "@/lib/stripe";
 
@@ -383,8 +384,11 @@ export async function sendAppealAction(
   // fleets pay recurring (never gated here). No-win-no-fee (2026-09-24):
   // individuals only need a card on file ('authorized') to send — they're
   // not actually charged until/unless the appeal is later marked Won.
+  // Unlimited-plan subscribers (2026-12) skip this gate entirely —
+  // there's no case_charges row to check because sending is already
+  // covered by the subscription, not billed per case.
   const { organisation } = await ensureAccountProvisioned(supabase, user);
-  if (!organisation) {
+  if (!organisation && !(await hasActiveIndividualSubscription(supabase, user.id))) {
     const { data: authorizedCharge } = await supabase
       .from("case_charges")
       .select("id")

@@ -5,7 +5,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { normalizeVrm } from "@/lib/vrm";
 import { lookupVehicleVes } from "@/lib/dvla";
-import { syncFleetVehicleCountBilling } from "@/lib/billing";
+import { syncFleetVehicleCountBilling, syncIndividualVehicleCountBilling } from "@/lib/billing";
 
 export type VehicleActionState = { error: string } | { success: string } | undefined;
 
@@ -93,6 +93,7 @@ export async function addIndividualVehicleAction(
   }
 
   await applyVesLookup(supabase, vehicle.id, vrm);
+  await syncIndividualVehicleCountBilling(getSupabaseAdminClient(), user.id);
 
   revalidatePath("/dashboard/vehicles");
   return { success: `${vrm} added.` };

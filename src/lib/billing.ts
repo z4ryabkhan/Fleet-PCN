@@ -5,6 +5,8 @@ import {
   PRICE_FLEET_EXTRA_VEHICLE,
   PRICE_FLEET_PER_CASE,
   PRICE_INDIVIDUAL_PER_CASE,
+  PRICE_INDIVIDUAL_MONTHLY,
+  PRICE_INDIVIDUAL_MONTHLY_EXTRA_VEHICLE,
 } from "./stripe";
 
 // A fleet's first 10 vehicles are covered by the platform fee (Part 3);
@@ -13,6 +15,13 @@ import {
 // plan — this is the one place in the codebase that actually has to agree
 // with that number.
 const FLEET_VEHICLES_INCLUDED_IN_PLATFORM_FEE = 10;
+
+// Individual unlimited-appeals subscription (2026-12, modelled on a
+// competitor's published plan rather than invented): the base price
+// covers the first vehicle; each one beyond that is billed via
+// PRICE_INDIVIDUAL_MONTHLY_EXTRA_VEHICLE, same subscription-item pattern
+// as the fleet extra-vehicle price.
+const INDIVIDUAL_VEHICLES_INCLUDED_IN_SUBSCRIPTION = 1;
 
 type Owner = { ownerType: "individual" | "organisation"; ownerId: string; email: string; name: string };
 
@@ -331,4 +340,122 @@ export async function syncFleetVehicleCountBilling(
   } catch (err) {
     console.error("Failed to sync fleet extra-vehicle billing", err);
   }
+}
+
+/** Individual unlimited-appeals subscription (2026-12): an alternative to
+ * true no-win-no-fee for someone who'd rather pay a flat monthly price
+ * than save a card per case. A subscriber is never routed through
+ * createIndividualCaseCheckoutSession/case_charges at all — sendAppealAction
+ * checks hasActiveIndividualSubscription() and, if true, skips the
+ * per-case card gate entirely, the same way it already skips it for
+ * organisations. */
+export async function createIndividualSubscriptionCheckoutSession(
+  customerId: string,
+  successUrl: string,
+  cancelUrl: string
+): Promise<string | null> {
+  const stripe = getStripeClient();
+  if (!stripe || !PRICE_INDIVIDUAL_MONTHLY) return null;
+
+  const session = await stripe.checkout.sessions.create({
+    customer: customerId,
+    mode: "subscription",
+    line_items: [{ price: PRICE_INDIVIDUAL_MONTHLY, quantity: 1 }],
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+  });
+
+  return session.url;
+}
+
+export async function hasActiveIndividualSubscription(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("billing_accounts")
+    .select("subscription_status")
+    .eq("owner_user_id", userId)
+    .maybeSingle();
+  return data?.subscription_status === "active";
+}
+
+/** Same reasoning and shape as syncFleetVehicleCountBilling, scoped to one
+ * individual's own vehicles instead of an organisation's. Call after any
+ * change to how many vehicles an individual owns (currently just
+ * addIndividualVehicleAction — there's no remove-vehicle feature yet to
+ * also call it from). Silently no-ops without an active subscription, same
+ * as the fleet version — adding a vehicle should never be blocked by
+ * billing setup.
+ *
+ * UNVERIFIED LIVE — same caveat as syncFleetVehicleCountBilling: this
+ * session had no network access to Stripe's API to exercise it against a
+ * real subscription. */
+export async function syncIndividualVehicleCountBilling(
+  adminSupabase: SupabaseClient,
+  userId: string
+): Promise<void> {
+  const stripe = getStripeClient();
+  if (!stripe || !PRICE_INDIVIDUAL_MONTHLY_EXTRA_VEHICLE) return;
+
+  const { data: account } = await adminSupabase
+    .from("billing_accounts")
+    .select("stripe_subscription_id, subscription_status, stripe_extra_vehicle_item_id")
+    .eq("owner_user_id", userId)
+    .maybeSingle();
+
+  if (!account || account.subscription_status !== "active" || !account.stripe_subscription_id) return;
+
+  const { count } = await adminSupabase
+    .from("vehicles")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_user_id", userId);
+
+  const extraVehicles = Math.max(0, (count ?? 0) - INDIVIDUAL_VEHICLES_INCLUDED_IN_SUBSCRIPTION);
+
+  try {
+    if (account.stripe_extra_vehicle_item_id) {
+      await stripe.subscriptionItems.update(account.stripe_extra_vehicle_item_id, {
+        quantity: extraVehicles,
+        proration_behavior: "create_prorations",
+      });
+    } else if (extraVehicles > 0) {
+      const item = await stripe.subscriptionItems.create({
+        subscription: account.stripe_subscription_id,
+        price: PRICE_INDIVIDUAL_MONTHLY_EXTRA_VEHICLE,
+        quantity: extraVehicles,
+        proration_behavior: "create_prorations",
+      });
+      await adminSupabase
+        .from("billing_accounts")
+        .update({ stripe_extra_vehicle_item_id: item.id })
+        .eq("owner_user_id", userId);
+    }
+  } catch (err) {
+    console.error("Failed to sync individual extra-vehicle billing", err);
+  }
+}
+
+/** Same "never hardcode a price" rule as getIndividualCasePriceLabel —
+ * reads both live Stripe prices so the billing page can never drift out
+ * of sync with what Checkout actually charges. */
+export async function getIndividualSubscriptionPriceLabels(): Promise<{
+  base: string | null;
+  extraVehicle: string | null;
+}> {
+  const stripe = getStripeClient();
+  if (!stripe || !PRICE_INDIVIDUAL_MONTHLY) return { base: null, extraVehicle: null };
+
+  const format = (unitAmount: number | null | undefined) =>
+    unitAmount == null ? null : `£${(unitAmount / 100).toFixed(2).replace(/\.00$/, "")}`;
+
+  const [basePrice, extraPrice] = await Promise.all([
+    stripe.prices.retrieve(PRICE_INDIVIDUAL_MONTHLY),
+    PRICE_INDIVIDUAL_MONTHLY_EXTRA_VEHICLE ? stripe.prices.retrieve(PRICE_INDIVIDUAL_MONTHLY_EXTRA_VEHICLE) : null,
+  ]);
+
+  return {
+    base: format(basePrice.unit_amount),
+    extraVehicle: extraPrice ? format(extraPrice.unit_amount) : null,
+  };
 }
