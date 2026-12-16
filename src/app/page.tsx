@@ -33,6 +33,12 @@ export default async function Home() {
           </span>
           <div className="flex items-center gap-4">
             <a
+              href="/track"
+              className="hidden min-h-11 items-center text-sm font-medium text-planal-ink-muted hover:text-planal-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand focus-visible:ring-offset-1 sm:flex"
+            >
+              Track my case
+            </a>
+            <a
               href="/login"
               className="flex min-h-11 items-center text-sm font-medium text-planal-ink-muted hover:text-planal-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand focus-visible:ring-offset-1"
             >
