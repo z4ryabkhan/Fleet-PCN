@@ -5,6 +5,10 @@ import { reportFleetTicketAction, type VehicleActionState } from "@/app/dashboar
 
 const initialState: VehicleActionState = undefined;
 
+const LABEL = "block text-sm text-planal-ink";
+const INPUT =
+  "mt-1 w-full min-h-11 rounded-xl border border-planal-border bg-planal-surface px-3.5 py-2.5 text-base text-planal-ink placeholder:text-planal-ink-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand focus-visible:ring-offset-1";
+
 const ISSUER_TYPES = [
   { value: "council_pcn", label: "Council PCN" },
   { value: "tfl_pcn", label: "TfL PCN" },
@@ -24,20 +28,15 @@ export function ReportFleetTicketForm({ vehicles }: { vehicles: { id: string; vr
   const [state, formAction, pending] = useActionState(reportFleetTicketAction, initialState);
 
   return (
-    <form action={formAction} className="space-y-3 rounded-xl border border-white/10 p-6">
-      <h3 className="text-base font-medium">Report a ticket</h3>
-      <p className="text-sm text-zinc-400">
+    <form action={formAction} className="space-y-3 rounded-2xl border border-planal-border bg-planal-surface p-5">
+      <h3 className="font-[family-name:var(--font-display)] text-base font-bold">Report a ticket</h3>
+      <p className="text-sm text-planal-ink-muted">
         Received a PCN by post rather than to a connected inbox? Add it here.
       </p>
 
-      <label className="block text-sm text-zinc-300">
+      <label className={LABEL}>
         Vehicle
-        <select
-          name="vehicleId"
-          required
-          defaultValue=""
-          className="mt-1 w-full min-h-11 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        >
+        <select name="vehicleId" required defaultValue="" className={INPUT}>
           <option value="" disabled>
             Choose a vehicle
           </option>
@@ -50,22 +49,13 @@ export function ReportFleetTicketForm({ vehicles }: { vehicles: { id: string; vr
       </label>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm text-zinc-300">
+        <label className={LABEL}>
           Issuer name
-          <input
-            name="issuerName"
-            required
-            placeholder="e.g. ParkingEye Ltd"
-            className="mt-1 w-full min-h-11 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-          />
+          <input name="issuerName" required placeholder="e.g. ParkingEye Ltd" className={INPUT} />
         </label>
-        <label className="block text-sm text-zinc-300">
+        <label className={LABEL}>
           Issuer type
-          <select
-            name="issuerType"
-            defaultValue=""
-            className="mt-1 w-full min-h-11 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-          >
+          <select name="issuerType" defaultValue="" className={INPUT}>
             <option value="">Not sure</option>
             {ISSUER_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
@@ -76,49 +66,33 @@ export function ReportFleetTicketForm({ vehicles }: { vehicles: { id: string; vr
         </label>
       </div>
 
-      <label className="block text-sm text-zinc-300">
-        Reference number <span className="text-zinc-500">(optional)</span>
-        <input
-          name="referenceNumber"
-          className="mt-1 w-full min-h-11 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        />
+      <label className={LABEL}>
+        Reference number <span className="text-planal-ink-muted">(optional)</span>
+        <input name="referenceNumber" className={INPUT} />
       </label>
 
-      <label className="block text-sm text-zinc-300">
+      <label className={LABEL}>
         Date and time of the contravention
-        <input
-          name="eventDatetime"
-          type="datetime-local"
-          required
-          className="mt-1 w-full min-h-11 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        />
+        <input name="eventDatetime" type="datetime-local" required className={INPUT} />
       </label>
 
-      <label className="block text-sm text-zinc-300">
-        Location <span className="text-zinc-500">(optional)</span>
-        <input
-          name="locationText"
-          className="mt-1 w-full min-h-11 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        />
+      <label className={LABEL}>
+        Location <span className="text-planal-ink-muted">(optional)</span>
+        <input name="locationText" className={INPUT} />
       </label>
 
-      <label className="block text-sm text-zinc-300">
-        Amount (£) <span className="text-zinc-500">(optional)</span>
-        <input
-          name="amountFull"
-          inputMode="decimal"
-          placeholder="70"
-          className="mt-1 w-full min-h-11 rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        />
+      <label className={LABEL}>
+        Amount (£) <span className="text-planal-ink-muted">(optional)</span>
+        <input name="amountFull" inputMode="decimal" placeholder="70" className={INPUT} />
       </label>
 
-      {state && "error" in state && <p className="text-sm text-red-400">{state.error}</p>}
-      {state && "success" in state && <p className="text-sm text-emerald-400">{state.success}</p>}
+      {state && "error" in state && <p className="text-sm text-planal-danger-text">{state.error}</p>}
+      {state && "success" in state && <p className="text-sm text-planal-brand-dark">{state.success}</p>}
 
       <button
         type="submit"
         disabled={pending}
-        className="w-full min-h-11 rounded-md bg-emerald-500 px-4 py-2.5 font-semibold text-emerald-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-11 w-full rounded-2xl bg-planal-brand px-4 py-3 text-base font-semibold text-white transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? "Saving…" : "Report ticket"}
       </button>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { ensureAccountProvisioned } from "@/lib/account";
@@ -88,16 +89,16 @@ export default async function VehiclesPage() {
   const membersById = new Map(members.map((m) => [m.userId, m.label]));
 
   return (
-    <main className="min-h-full bg-zinc-950 px-6 py-16 text-white">
+    <main className="min-h-full bg-planal-bg px-5 py-10 pb-16 text-planal-ink">
       <div className="mx-auto max-w-3xl">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Vehicles</h1>
-          <a
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">Vehicles</h1>
+          <Link
             href="/dashboard"
-            className="rounded text-sm text-zinc-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="rounded text-sm text-planal-ink-muted hover:text-planal-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand"
           >
             &larr; Dashboard
-          </a>
+          </Link>
         </div>
 
         {organisation && !orgVerified && isAdmin && (
@@ -114,22 +115,22 @@ export default async function VehiclesPage() {
         )}
 
         {organisation && !isAdmin && (
-          <p className="mt-8 text-sm text-zinc-400">
+          <p className="mt-8 text-sm text-planal-ink-muted">
             Vehicles assigned to you by your fleet admin will appear below.
           </p>
         )}
 
         <div className="mt-10">
-          <h2 className="text-lg font-medium">
+          <h2 className="font-[family-name:var(--font-display)] text-lg font-bold">
             {organisation ? `${organisation.name}'s vehicles` : `${profile?.full_name ?? "Your"} vehicles`}
           </h2>
 
           {vehicles.length === 0 ? (
-            <p className="mt-3 text-sm text-zinc-500">No vehicles yet.</p>
+            <p className="mt-3 text-sm text-planal-ink-muted">No vehicles yet.</p>
           ) : (
-            <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
+            <div className="mt-3 overflow-x-auto rounded-2xl border border-planal-border">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-white/10 text-zinc-400">
+                <thead className="border-b border-planal-border text-planal-ink-muted">
                   <tr>
                     <th className="px-4 py-3 font-medium">VRM</th>
                     <th className="px-4 py-3 font-medium">Make</th>
@@ -142,13 +143,13 @@ export default async function VehiclesPage() {
                 </thead>
                 <tbody>
                   {vehicles.map((v) => (
-                    <tr key={v.id} className="border-b border-white/5 last:border-0">
-                      <td className="px-4 py-3 font-medium">{v.vrm}</td>
-                      <td className="px-4 py-3 text-zinc-300">{v.make ?? "—"}</td>
-                      <td className="px-4 py-3 text-zinc-300">{v.colour ?? "—"}</td>
-                      <td className="px-4 py-3 text-zinc-300">{v.tax_status ?? "—"}</td>
-                      <td className="px-4 py-3 text-zinc-300">{v.mot_status ?? "—"}</td>
-                      <td className="px-4 py-3 capitalize text-zinc-300">
+                    <tr key={v.id} className="border-b border-planal-border/60 last:border-0">
+                      <td className="px-4 py-3 font-medium text-planal-ink">{v.vrm}</td>
+                      <td className="px-4 py-3 text-planal-ink-muted">{v.make ?? "—"}</td>
+                      <td className="px-4 py-3 text-planal-ink-muted">{v.colour ?? "—"}</td>
+                      <td className="px-4 py-3 text-planal-ink-muted">{v.tax_status ?? "—"}</td>
+                      <td className="px-4 py-3 text-planal-ink-muted">{v.mot_status ?? "—"}</td>
+                      <td className="px-4 py-3 capitalize text-planal-ink-muted">
                         {organisation ? (orgVerified ? "verified" : "pending") : v.ownership_verification_status}
                       </td>
                       {organisation && (
@@ -160,7 +161,7 @@ export default async function VehiclesPage() {
                               members={members}
                             />
                           ) : (
-                            <span className="text-zinc-300">
+                            <span className="text-planal-ink-muted">
                               {v.assigned_driver_user_id
                                 ? (membersById.get(v.assigned_driver_user_id) ?? "—")
                                 : "Unassigned"}
@@ -184,8 +185,8 @@ export default async function VehiclesPage() {
             </div>
 
             <div className="mt-10">
-              <h2 className="text-lg font-medium">Hires on record</h2>
-              <p className="mt-1 text-sm text-zinc-400">
+              <h2 className="font-[family-name:var(--font-display)] text-lg font-bold">Hires on record</h2>
+              <p className="mt-1 text-sm text-planal-ink-muted">
                 A PCN dated inside one of these windows is routed to a transfer-of-liability letter automatically.
               </p>
               <div className="mt-3">
