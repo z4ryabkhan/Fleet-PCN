@@ -55,6 +55,27 @@ type NeedsActionCase = {
 
 type MemberRow = { user_id: string; users: { email: string; full_name: string | null } | null };
 
+type LatestDecisionCase = {
+  id: string;
+  issuer_name: string | null;
+  amount_full: number | null;
+  status: string;
+  paid_at: string | null;
+  vehicles: { vrm: string } | null;
+  appeals: { outcome: string | null; outcome_set_at: string | null }[] | null;
+};
+
+const OUTCOME_LABEL: Record<string, string> = {
+  won: "Cancelled",
+  lost: "Refused",
+};
+
+const OUTCOME_STYLE: Record<string, string> = {
+  won: "bg-emerald-500/10 text-emerald-300",
+  lost: "bg-red-500/10 text-red-300",
+  paid: "bg-white/5 text-zinc-300",
+};
+
 const ROUTE_LABEL: Record<string, string> = {
   appeal: "Appeal",
   transfer_liability: "Transfer liability",
@@ -93,24 +114,35 @@ export default async function ReportingPage() {
   // RLS (can_view_vehicle) already scopes both queries to the org's own
   // cases — no explicit organisation filter needed, same pattern the
   // cases dashboard page already uses.
-  const [{ data: cases }, { data: needsActionCases }, { data: memberRows }] = await Promise.all([
-    supabase
-      .from("cases")
-      .select("amount_full, amount_discounted, created_at, final_deadline, paid_at, discount_deadline, status")
-      .returns<CaseForReport[]>(),
-    supabase
-      .from("cases")
-      .select(
-        "id, reference_number, issuer_name, final_deadline, status, route, matched_hire_id, vehicles(vrm, assigned_driver_user_id)"
-      )
-      .order("final_deadline", { ascending: true, nullsFirst: false })
-      .returns<NeedsActionCase[]>(),
-    supabase
-      .from("memberships")
-      .select("user_id, users(email, full_name)")
-      .eq("organisation_id", organisation.id)
-      .returns<MemberRow[]>(),
-  ]);
+  const [{ data: cases }, { data: needsActionCases }, { data: memberRows }, { data: decidedCases }] =
+    await Promise.all([
+      supabase
+        .from("cases")
+        .select("amount_full, amount_discounted, created_at, final_deadline, paid_at, discount_deadline, status")
+        .returns<CaseForReport[]>(),
+      supabase
+        .from("cases")
+        .select(
+          "id, reference_number, issuer_name, final_deadline, status, route, matched_hire_id, vehicles(vrm, assigned_driver_user_id)"
+        )
+        .order("final_deadline", { ascending: true, nullsFirst: false })
+        .returns<NeedsActionCase[]>(),
+      supabase
+        .from("memberships")
+        .select("user_id, users(email, full_name)")
+        .eq("organisation_id", organisation.id)
+        .returns<MemberRow[]>(),
+      // "Latest decisions" (2026-12, modelled on a competitor's fleet
+      // panel): a resolved-outcomes feed, separate from the worklist above.
+      // "Resolved" here is strictly closed (Won/Lost recorded) or paid —
+      // a transferred case has no decision moment to show, just a sent
+      // timestamp, so it's deliberately left out rather than faked.
+      supabase
+        .from("cases")
+        .select("id, issuer_name, amount_full, status, paid_at, vehicles(vrm), appeals(outcome, outcome_set_at)")
+        .in("status", ["closed", "paid"])
+        .returns<LatestDecisionCase[]>(),
+    ]);
 
   const hireIds = Array.from(
     new Set((needsActionCases ?? []).map((c) => c.matched_hire_id).filter((id): id is string => Boolean(id)))
@@ -122,6 +154,20 @@ export default async function ReportingPage() {
   const driverLabelById = new Map(
     (memberRows ?? []).map((m) => [m.user_id, m.users?.full_name ?? m.users?.email ?? m.user_id])
   );
+
+  const latestDecisions = (decidedCases ?? [])
+    .map((c) => {
+      const appeal = c.appeals?.[0];
+      const decidedAt = c.status === "paid" ? c.paid_at : appeal?.outcome_set_at;
+      const outcomeKey = c.status === "paid" ? "paid" : appeal?.outcome ?? null;
+      const outcomeLabel = outcomeKey === "paid" ? "Paid" : outcomeKey ? (OUTCOME_LABEL[outcomeKey] ?? outcomeKey) : null;
+      return { ...c, decidedAt, outcomeKey, outcomeLabel };
+    })
+    .filter(
+      (c): c is typeof c & { decidedAt: string; outcomeLabel: string } => Boolean(c.decidedAt && c.outcomeLabel)
+    )
+    .sort((a, b) => new Date(b.decidedAt).getTime() - new Date(a.decidedAt).getTime())
+    .slice(0, 10);
 
   const sortedNeedsAction = [...(needsActionCases ?? [])]
     .filter((c) => !["paid", "closed", "transferred"].includes(c.status))
@@ -173,7 +219,15 @@ export default async function ReportingPage() {
             &larr; Dashboard
           </a>
         </div>
-        <p className="mt-1 text-sm text-zinc-400">{monthLabel}</p>
+        <div className="mt-1 flex items-center justify-between">
+          <p className="text-sm text-zinc-400">{monthLabel}</p>
+          <a
+            href="/api/cases/export"
+            className="rounded text-sm font-medium text-emerald-400 hover:text-emerald-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            Download all tickets (CSV)
+          </a>
+        </div>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {stats.map((s) => (
@@ -257,6 +311,43 @@ export default async function ReportingPage() {
                 </tbody>
               </table>
             </div>
+          )}
+        </div>
+
+        <div className="mt-12">
+          <h2 className="text-lg font-semibold">Latest decisions</h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            Cases the issuer has settled — a decision recorded, or paid.
+          </p>
+
+          {latestDecisions.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-zinc-500">
+              No decisions recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-white/5 rounded-xl border border-white/10">
+              {latestDecisions.map((c) => (
+                <li key={c.id} className="flex items-center justify-between px-4 py-3 text-sm">
+                  <div>
+                    <Link href={`/dashboard/cases/${c.id}`} className="font-medium hover:underline">
+                      {c.vehicles?.vrm ?? "—"}
+                    </Link>
+                    <span className="ml-2 text-zinc-400">{c.issuer_name ?? "—"}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-zinc-400">
+                      {new Date(c.decidedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                      {c.amount_full != null ? ` · £${c.amount_full}` : ""}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${OUTCOME_STYLE[c.outcomeKey ?? ""] ?? "bg-white/5 text-zinc-300"}`}
+                    >
+                      {c.outcomeLabel}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>
