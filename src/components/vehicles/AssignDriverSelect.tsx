@@ -26,7 +26,7 @@ export function AssignDriverSelect({
         defaultValue={currentDriverUserId ?? ""}
         onChange={() => formRef.current?.requestSubmit()}
         aria-label="Assigned driver"
-        className="min-h-11 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-sm text-white focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        className="min-h-11 rounded-xl border border-planal-border bg-planal-surface px-2 py-1 text-sm text-planal-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-planal-brand focus-visible:ring-offset-1"
       >
         <option value="">Unassigned</option>
         {members.map((m) => (
@@ -36,7 +36,7 @@ export function AssignDriverSelect({
         ))}
       </select>
       {state && "error" in state && (
-        <p className="mt-1 text-sm text-red-400" role="alert">
+        <p className="mt-1 text-sm text-planal-danger-text" role="alert">
           {state.error}
         </p>
       )}
